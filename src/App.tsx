@@ -60,7 +60,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 pb-20 md:pb-0">
       {/* Top Header */}
       <Header onStartSimulation={handleScrollToSimulator} />
 
@@ -68,10 +68,10 @@ export default function App() {
         {/* HERO SECTION */}
         <section className="relative overflow-hidden pt-8 pb-16 lg:py-16 bg-gradient-to-b from-white via-slate-50 to-slate-50">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-x-12 lg:gap-y-6 items-start">
               
-              {/* Left Column on Desktop / Main flow on Mobile */}
-              <div className="lg:col-span-7 flex flex-col gap-6">
+              {/* 1. Value Proposition & Headline (Col 1-7 Row 1 on Desktop, Top on Mobile) */}
+              <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1 flex flex-col gap-5">
                 {/* Clean inline trust indicator */}
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#03827C]">
                   <span className="flex items-center gap-1">
@@ -93,12 +93,15 @@ export default function App() {
                     Simule de <strong className="text-slate-900">R$ 1 mil até 50 mil</strong> com taxas a partir de <strong className="text-[#03827C]">1,49% ao mês</strong>. Receba propostas em minutos direto no WhatsApp, mesmo se estiver negativado.
                   </p>
                 </div>
+              </div>
 
-                {/* Mobile-First Placement: On Mobile (< lg), LoanSimulator is right here 'na cara do gol' */}
-                <div className="block lg:hidden w-full">
-                  <LoanSimulator />
-                </div>
+              {/* 2. Single Interactive Loan Simulator (Right after headline on Mobile, Sticky right column on Desktop) */}
+              <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 w-full">
+                <LoanSimulator />
+              </div>
 
+              {/* 3. Visual Proof & Highlights (Below simulator on Mobile, Col 1-7 Row 2 on Desktop) */}
+              <div className="lg:col-span-7 lg:col-start-1 lg:row-start-2 flex flex-col gap-6">
                 {/* Hero Editorial Photography Container */}
                 <div className="relative rounded-3xl overflow-hidden border border-slate-200/90 shadow-md aspect-video max-w-xl group">
                   <img
@@ -133,11 +136,6 @@ export default function App() {
                     <span>Parcelas em até 120x</span>
                   </div>
                 </div>
-              </div>
-
-              {/* Desktop Column: Interactive Loan Simulator (Sticky alongside hero) */}
-              <div className="hidden lg:block lg:col-span-5 sticky top-24">
-                <LoanSimulator />
               </div>
 
             </div>

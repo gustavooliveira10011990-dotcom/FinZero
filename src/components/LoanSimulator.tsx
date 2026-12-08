@@ -19,12 +19,16 @@ interface LoanSimulatorProps {
 
 const PRESET_AMOUNTS = [3000, 5000, 10000, 15000, 25000, 50000];
 
-export const LoanSimulator: React.FC<LoanSimulatorProps> = ({ onApply }) => {
+function createAttemptId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `sim-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+}
+
+export const LoanSimulator: React.FC<LoanSimulatorProps> = () => {
   const [amount, setAmount] = useState<number>(5000);
-  const months = 24;
   const [isDispatching, setIsDispatching] = useState<boolean>(false);
-  const [dispatchError, setDispatchError] = useState<string | null>(null);
-  const [redirectUrl, setRedirectUrl] = useState<string | null>(null);
 
   const handleAdjustAmount = (delta: number) => {
     setAmount((prev) => Math.min(50000, Math.max(1000, prev + delta)));
@@ -33,8 +37,14 @@ export const LoanSimulator: React.FC<LoanSimulatorProps> = ({ onApply }) => {
   const handleSolicitarWhatsApp = () => {
     if (isDispatching) return;
     setIsDispatching(true);
-    const attemptId = crypto.randomUUID();
-    sessionStorage.setItem('finzero_pending_dispatch', JSON.stringify({ attemptId, amount, returnPath: /^\/kw\/?$/.test(window.location.pathname) ? '/kw' : '/' }));
+    const attemptId = createAttemptId();
+    try {
+      sessionStorage.setItem('finzero_pending_dispatch', JSON.stringify({
+        attemptId,
+        amount,
+        returnPath: /^\/kw\/?$/.test(window.location.pathname) ? '/kw' : '/',
+      }));
+    } catch { /* Prossegue mesmo se sessionStorage estiver bloqueado */ }
     window.location.assign('/redirecionando' + window.location.search);
   };
 
@@ -143,30 +153,6 @@ export const LoanSimulator: React.FC<LoanSimulatorProps> = ({ onApply }) => {
 
       {/* Main Action Section: Directly 'na cara do gol' to WhatsApp */}
       <div className="pt-4 border-t border-slate-100 space-y-3">
-        {dispatchError && (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div className="leading-relaxed">
-              <strong>Aviso:</strong> {dispatchError}
-            </div>
-          </div>
-        )}
-
-        {redirectUrl && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Atendente conectado! Redirecionando...</span>
-            </div>
-            <a
-              href={redirectUrl}
-              className="font-bold underline text-emerald-800 hover:text-emerald-950"
-            >
-              Abrir WhatsApp
-            </a>
-          </div>
-        )}
-
         <button
           type="button"
           onClick={handleSolicitarWhatsApp}
@@ -210,8 +196,10 @@ function pendingDispatch(): PendingDispatch {
     const stored = JSON.parse(sessionStorage.getItem('finzero_pending_dispatch') || 'null');
     if (stored && typeof stored.attemptId === 'string' && stored.attemptId.length > 0) return stored;
   } catch { /* Criar uma tentativa quando a rota for aberta diretamente. */ }
-  const next = { attemptId: crypto.randomUUID() };
-  sessionStorage.setItem('finzero_pending_dispatch', JSON.stringify(next));
+  const next = { attemptId: createAttemptId() };
+  try {
+    sessionStorage.setItem('finzero_pending_dispatch', JSON.stringify(next));
+  } catch { /* Ignora erro de storage bloqueado */ }
   return next;
 }
 
@@ -224,21 +212,19 @@ export function WhatsAppRedirect() {
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden' && fallbackTimer) clearTimeout(fallbackTimer);
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
     setError('');
     setTarget('');
     (async () => {
       try {
-        const result = await distributeLead(request.attemptId, request.returnPath === '/kw' ? 'pagina_kw' : 'pagina_redirecionando');
+        const result = await distributeLead(
+          request.attemptId,
+          request.returnPath === '/kw' ? 'pagina_kw' : 'pagina_redirecionando'
+        );
         if (cancelled) return;
         if (!result.success || !result.attendant) {
           setError(result.code === 'NO_ACTIVE_ATTENDANTS'
             ? 'Nenhum atendente está disponível agora. Tente novamente em alguns instantes.'
-            : 'Não foi possível conectar ao atendimento. Tente novamente.');
+            : (result.error || 'Não foi possível conectar ao atendimento. Tente novamente.'));
           return;
         }
         const digits = result.attendant.phone.replace(/\D/g, '');
@@ -249,20 +235,12 @@ export function WhatsAppRedirect() {
           ? 'Olá! Tenho interesse em um empréstimo de ' + formatCurrency(amount) + ' e gostaria de saber mais.'
           : 'Olá! Tenho interesse em um empréstimo e gostaria de saber mais.';
         const webUrl = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
-        const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        const url = mobile ? 'whatsapp://send?phone=' + phone + '&text=' + encodeURIComponent(message) : webUrl;
-        setTarget(url);
+        setTarget(webUrl);
         timer = setTimeout(() => {
           if (!cancelled) {
-            if (mobile) {
-              fallbackTimer = setTimeout(() => {
-                if (!cancelled && document.visibilityState === 'visible') window.location.replace(webUrl);
-              }, 1800);
-              window.location.assign(url);
-            }
-            else window.location.replace(url);
+            window.location.replace(webUrl);
           }
-        }, 1800);
+        }, 600);
       } catch {
         if (!cancelled) setError('Não foi possível conectar ao atendimento. Verifique sua conexão e tente novamente.');
       }
@@ -270,10 +248,10 @@ export function WhatsAppRedirect() {
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
-      if (fallbackTimer) clearTimeout(fallbackTimer);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [request, retry]);
+
+  const backHref = (request.returnPath === '/kw' ? '/kw' : '/') + '#simulador';
 
   return (
     <main className="min-h-screen bg-slate-50 flex items-center justify-center px-5 py-12">
@@ -282,7 +260,26 @@ export function WhatsAppRedirect() {
         {error ? <AlertTriangle className="mx-auto mb-5 w-12 h-12 text-amber-500" /> : <Loader2 className="mx-auto mb-5 w-12 h-12 text-[#05BCB4] animate-spin" />}
         <h1 className="text-2xl font-extrabold text-slate-900">{error ? 'Atendimento indisponível' : 'Conectando você a um atendente'}</h1>
         <p className="mt-3 text-sm text-slate-600">{error || (target ? 'Tudo pronto! Abrindo o WhatsApp...' : 'Aguarde um instante. Estamos buscando o próximo atendente disponível.')}</p>
-        {error && <button type="button" onClick={() => setRetry(value => value + 1)} className="mt-6 w-full rounded-xl bg-[#05BCB4] px-5 py-3 text-white font-bold">Tentar novamente</button>}
+        {error && (
+          <button
+            type="button"
+            onClick={() => setRetry(value => value + 1)}
+            className="mt-6 w-full rounded-xl bg-[#05BCB4] hover:bg-[#04A69F] px-5 py-3 text-white font-bold cursor-pointer transition-colors"
+          >
+            Tentar novamente
+          </button>
+        )}
+        {target && (
+          <a
+            href={target}
+            className="mt-6 block w-full rounded-xl bg-[#05BCB4] hover:bg-[#04A69F] px-5 py-3 text-white font-bold transition-colors"
+          >
+            Abrir WhatsApp
+          </a>
+        )}
+        <a href={backHref} className="mt-5 inline-block text-sm text-slate-500 hover:text-slate-700 underline">
+          Voltar ao site
+        </a>
       </section>
     </main>
   );

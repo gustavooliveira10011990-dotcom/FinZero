@@ -289,7 +289,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite }) => {
                 </span>
               ) : (
                 <span className="text-amber-400 font-medium">
-                  Modo Demonstração (VITE_SUPABASE_URL não detectado). Para testar o painel no ambiente de preview use a senha: <code className="bg-slate-900 px-1 py-0.5 rounded text-white font-mono">admin123</code>.
+                  Configuração pendente: defina <code className="bg-slate-900 px-1 py-0.5 rounded text-white font-mono">VITE_SUPABASE_URL</code> e <code className="bg-slate-900 px-1 py-0.5 rounded text-white font-mono">VITE_SUPABASE_ANON_KEY</code> no ambiente de build e configure <code className="bg-slate-900 px-1 py-0.5 rounded text-white font-mono">ADMIN_PASSWORD</code> no Supabase.
                 </span>
               )}
             </p>
@@ -416,13 +416,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onBackToSite }) => {
           <div className="flex items-center gap-2">
             <div className={`w-2.5 h-2.5 rounded-full ${isSupabaseConfigured ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
             <span className="font-bold">
-              {isSupabaseConfigured ? 'Produção Conectada ao Supabase' : 'Modo Demonstração Ativo (Preview Local)'}
+              {isSupabaseConfigured ? 'Produção Conectada ao Supabase' : 'Supabase Não Configurado'}
             </span>
             <span className="text-slate-400 hidden sm:inline">·</span>
             <span className="text-[11px] text-slate-600">
               {isSupabaseConfigured 
                 ? 'Rodízio concorrente persistido no PostgreSQL com locks transacionais e Edge Functions'
-                : 'Para persistência real e multi-usuário, configure o Supabase e execute a migration fornecida'}
+                : 'Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY e execute as migrations no Supabase'}
             </span>
           </div>
 
